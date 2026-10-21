@@ -56,18 +56,33 @@ childRouter.post('/', (req, res) => {
     const childId = `child_${uuidv4().substring(0, 8)}`;
     const now = new Date().toISOString();
 
-    // 1. Create Child Record
-    const newChild = db.insert('children', {
-      id: childId,
-      parentId,
-      name: name.trim(),
-      age: Math.max(4, Math.min(12, Number(age) || 6)),
-      grade: finalGrade,
-      notes: notes ? notes.trim() : '',
-      consentConfirmed: true,
-      consentDate: now,
-      createdAt: now
-    });
+    // Verify database readiness
+    if (!db.isReady) {
+      return res.status(503).json({
+        error: 'Database service unavailable. Cannot persist child profile at this moment.'
+      });
+    }
+
+    // 1. Create Child Record (explicitly committed and linked to authenticated parentId)
+    let newChild;
+    try {
+      newChild = db.insert('children', {
+        id: childId,
+        parentId,
+        name: name.trim(),
+        age: Math.max(4, Math.min(12, Number(age) || 6)),
+        grade: finalGrade,
+        notes: notes ? notes.trim() : '',
+        consentConfirmed: true,
+        consentDate: now,
+        createdAt: now
+      });
+    } catch (insertErr) {
+      console.error('[Children] Failed to commit child profile to persistent storage:', insertErr);
+      return res.status(500).json({
+        error: 'Failed to persist child profile to database. Please retry.'
+      });
+    }
 
     // 2. Record Immutable Consent Audit Record
     db.insert('consentRecords', {

@@ -83,8 +83,23 @@ authRouter.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
+    // Verify database readiness
+    if (!db.isReady) {
+      return res.status(503).json({
+        error: 'Database service unavailable. Initializing connection to persistent storage, please retry in a moment.'
+      });
+    }
+
     const normalizedEmail = email.toLowerCase().trim();
-    const user = db.findOne('users', u => u.email === normalizedEmail);
+    let user;
+    try {
+      user = db.findOne('users', u => u.email === normalizedEmail);
+    } catch (queryErr) {
+      console.error('[Auth] Database query error during login:', queryErr);
+      return res.status(503).json({
+        error: 'Database connection failed during credential lookup. Please retry.'
+      });
+    }
 
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -260,3 +275,16 @@ authRouter.get('/me', authenticateToken, (req, res) => {
   });
 });
 
+
+// GET /api/auth/db-status - Diagnostic health check for persistent database
+authRouter.get('/db-status', async (req, res) => {
+  try {
+    const health = await db.checkHealth();
+    res.json({
+      database: health,
+      environment: process.env.NODE_ENV || 'development'
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
