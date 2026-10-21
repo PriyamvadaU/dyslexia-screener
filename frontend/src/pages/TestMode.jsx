@@ -341,6 +341,78 @@ export function TestMode({ onOpenChildModal }) {
     const reversalAttempts = questionResultsList.filter(r => r.isReversalTest).length;
     const avgCardReactionTime = flashcardResultsSum(questionResultsList) / (flashcardTotal || 1);
 
+    // 2b. Compute Auditory Rhythm & Visual-Spatial Mini-Game Hits & Misses (DGames Telemetry)
+    const isAuditoryItem = (item) => {
+      const type = (item?.type || '').toLowerCase();
+      const cat = (item?.category || '').toLowerCase();
+      const dom = (item?.domain || '').toLowerCase();
+      return type.includes('sound') || type.includes('audio') || type.includes('listening') ||
+             cat.includes('sound') || cat.includes('rhym') || cat.includes('auditory') || cat.includes('phon') ||
+             dom.includes('sound') || dom.includes('listening') || dom.includes('phon');
+    };
+
+    const auditoryItems = questionResultsList.filter(isAuditoryItem);
+    const visualItems = questionResultsList.filter(item => !isAuditoryItem(item));
+
+    let mus_hits_0 = auditoryItems.filter(r => r.isCorrect).length;
+    let mus_misses_0 = auditoryItems.filter(r => !r.isCorrect).length;
+    let vis_hits_1_4 = visualItems.filter(r => r.isCorrect).length;
+    let vis_misses_1_4 = visualItems.filter(r => !r.isCorrect).length;
+
+    // Distribute evenly if an assessment module was focused on a single modality
+    if (auditoryItems.length === 0 && visualItems.length > 0) {
+      const half = Math.ceil(visualItems.length / 2);
+      const halfA = visualItems.slice(0, half);
+      const halfB = visualItems.slice(half);
+      mus_hits_0 = halfA.filter(r => r.isCorrect).length;
+      mus_misses_0 = halfA.filter(r => !r.isCorrect).length;
+      vis_hits_1_4 = halfB.filter(r => r.isCorrect).length;
+      vis_misses_1_4 = halfB.filter(r => !r.isCorrect).length;
+    } else if (visualItems.length === 0 && auditoryItems.length > 0) {
+      const half = Math.ceil(auditoryItems.length / 2);
+      const halfA = auditoryItems.slice(0, half);
+      const halfB = auditoryItems.slice(half);
+      mus_hits_0 = halfA.filter(r => r.isCorrect).length;
+      mus_misses_0 = halfA.filter(r => !r.isCorrect).length;
+      vis_hits_1_4 = halfB.filter(r => r.isCorrect).length;
+      vis_misses_1_4 = halfB.filter(r => !r.isCorrect).length;
+    }
+
+    // Objective 4: Construct the Telemetry Payload with exact keys
+    const telemetryPayload = {
+      mus_hits_0: parseInt(mus_hits_0, 10) || 0,
+      mus_misses_0: parseInt(mus_misses_0, 10) || 0,
+      vis_hits_1_4: parseInt(vis_hits_1_4, 10) || 0,
+      vis_misses_1_4: parseInt(vis_misses_1_4, 10) || 0
+    };
+
+    // Objective 5 & 6: Execute POST request to live Render backend & Alert Result
+    try {
+      const mlResponse = await fetch('https://dyslexia-screener-sh3t.onrender.com/predict', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(telemetryPayload)
+      });
+
+      if (mlResponse.ok) {
+        const mlData = await mlResponse.json();
+        const { is_at_risk, risk_score } = mlData;
+
+        // Display browser alert strictly preserving existing DOM/CSS
+        if (is_at_risk) {
+          alert("Elevated Risk Detected (Score: " + risk_score + "). We recommend a formal evaluation.");
+        } else {
+          alert("No significant risk markers detected (Score: " + risk_score + ").");
+        }
+      } else {
+        console.error('[ML Microservice] Non-OK response status from /predict:', mlResponse.status);
+      }
+    } catch (networkError) {
+      console.error('[ML Microservice] Failed to query live prediction API:', networkError);
+    }
+
     // 3. Compile Reading Telemetry Payload
     const readingPayload = {
       transcript: metrics.transcript || transcript,

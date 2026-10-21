@@ -9,7 +9,7 @@
 // Checks for Vite environment variable VITE_ML_API_URL, fallback to relative or localhost
 const ML_API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ML_API_URL)
   ? import.meta.env.VITE_ML_API_URL.replace(/\/+$/, '')
-  : '';
+  : 'https://dyslexia-screener-sh3t.onrender.com';
 
 /**
  * Submits auditory rhythm and visual-spatial screening telemetry to the ML microservice.
@@ -124,7 +124,14 @@ export async function onMiniGameSessionComplete(gameStats) {
     const prediction = await submitScreeningTelemetry(gameStats);
     const { risk_score, is_at_risk } = prediction;
 
-    // 3. Parse and Display the Risk Score Probability
+    // 3. Browser alert preserving existing DOM/CSS
+    if (is_at_risk) {
+      alert("Elevated Risk Detected (Score: " + risk_score + "). We recommend a formal evaluation.");
+    } else {
+      alert("No significant risk markers detected (Score: " + risk_score + ").");
+    }
+
+    // 4. Parse and Display the Risk Score Probability
     const percentage = (risk_score * 100).toFixed(1);
     if (riskScoreText) {
       riskScoreText.textContent = `${percentage}% Risk Probability`;
