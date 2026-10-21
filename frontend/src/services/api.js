@@ -326,5 +326,11 @@ export const api = {
       headers: { ...getAuthHeader() }
     });
     return handleResponse(res);
+  },
+
+  // Level 2 ML Telemetry Inference
+  async submitScreeningTelemetry(gameStats) {
+    const { submitScreeningTelemetry } = await import('./telemetryService.js');
+    return submitScreeningTelemetry(gameStats);
   }
 };

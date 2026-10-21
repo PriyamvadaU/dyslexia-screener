@@ -4,3 +4,8 @@ dist/
 .env.*
 backend/data/screener_db.json
 backend/data/extracted_docx_lines.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

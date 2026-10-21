@@ -25,7 +25,7 @@
     "tailwindcss": "^3.4.17",
     "vite": "^6.0.7"
   },
-  "homepage": "https://github.com/PriyamvadaU/dyslexia-screener#readme",
+  "homepage": "https://dyslexia-screener.onrender.com",
   "repository": {
     "type": "git",
     "url": "https://github.com/PriyamvadaU/dyslexia-screener.git"

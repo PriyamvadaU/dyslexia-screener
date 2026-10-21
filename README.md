@@ -1,15 +1,22 @@
 # LexiScreen — Multimodal Learning-Difficulty Screening System
 
+[![Live Website](https://img.shields.io/badge/Live%20Website-dyslexia--screener.onrender.com-brightgreen?style=for-the-badge&logo=render)](https://dyslexia-screener.onrender.com)
+[![GitHub Repository](https://img.shields.io/badge/GitHub-PriyamvadaU%2Fdyslexia--screener-blue?style=for-the-badge&logo=github)](https://github.com/PriyamvadaU/dyslexia-screener)
+
 > **Crucial Ethical Notice**:
 > **This system is a preliminary screening indicator, NOT a medical or clinical diagnosis.** Results highlight early developmental risk indicators and literacy friction for parents and educators. For comprehensive clinical evaluation, consult a certified educational psychologist or speech-language pathologist.
 
 ---
 
-## 🔗 Project Links
+## 🌐 Live Website & Links
 
-* **GitHub Repository**: [https://github.com/PriyamvadaU/dyslexia-screener](https://github.com/PriyamvadaU/dyslexia-screener)
-* **Non-Writing Question Bank (690 Questions)**: [`backend/src/data/dyslexiaQuestionBank.json`](backend/src/data/dyslexiaQuestionBank.json)
-* **API Endpoints Documentation**: [`backend/src/routes/questionRoutes.js`](backend/src/routes/questionRoutes.js)
+* 🚀 **Live Website (Home)**: [https://dyslexia-screener.onrender.com](https://dyslexia-screener.onrender.com)
+* 🔐 **Live Auth / Sign-In Portal**: [https://dyslexia-screener.onrender.com/auth](https://dyslexia-screener.onrender.com/auth)
+* 📚 **Live Learn Mode (Question Bank)**: [https://dyslexia-screener.onrender.com/learn](https://dyslexia-screener.onrender.com/learn)
+* 📊 **Live Educator Dashboard**: [https://dyslexia-screener.onrender.com/dashboard](https://dyslexia-screener.onrender.com/dashboard)
+* 💻 **GitHub Repository**: [https://github.com/PriyamvadaU/dyslexia-screener](https://github.com/PriyamvadaU/dyslexia-screener)
+* 📖 **Non-Writing Question Bank (690 Questions)**: [`backend/src/data/dyslexiaQuestionBank.json`](backend/src/data/dyslexiaQuestionBank.json)
+* 🛠️ **API Endpoints**: [`backend/src/routes/questionRoutes.js`](backend/src/routes/questionRoutes.js)
 
 ---
 
@@ -89,10 +96,93 @@ All formula weights, cutoff thresholds, and grade-level fluency benchmarks are c
 
 ---
 
+## 🤖 Level 2 Machine Learning Microservice (Flask + Render)
+
+The screening platform incorporates an isolated Python REST microservice that serves real-time predictions from a **Random Forest Classifier** trained on the peer-reviewed **DGames** dataset. The model evaluates **language-independent cognitive markers** (auditory rhythm synchronization and visual-spatial tracking), bypassing language-acquisition and cultural bias.
+
+### 📄 Academic Technical Methodology
+For full theoretical framing, cognitive neurobiology rationale, feature standardization math, and ensemble derivations, refer to:
+👉 [Academic Methodology & Architecture Paper Draft (`methodology_draft.md`)](methodology_draft.md)
+
+### 🔌 API Contract & Specifications
+
+Base URL (Local): `http://localhost:5000`  
+Base URL (Render Production): `https://dyslexia-screener-ml.onrender.com` (or configured microservice host)
+
+#### 1. Cold-Start Mitigation & Health Probe
+* **Endpoint**: `GET /health`
+* **Purpose**: Wakes up suspended Render instances and reports container readiness.
+* **Response Status**: `200 OK`
+* **Response Schema**:
+  ```json
+  {
+    "status": "awake"
+  }
+  ```
+
+#### 2. Risk Inference Prediction Endpoint
+* **Endpoint**: `POST /predict`
+* **Headers**: `Content-Type: application/json`
+* **Request Payload**: Exactly four numeric telemetry features:
+  ```json
+  {
+    "mus_hits_0": 18,
+    "mus_misses_0": 2,
+    "vis_hits_1_4": 24,
+    "vis_misses_1_4": 3
+  }
+  ```
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `mus_hits_0` | `float`/`int` | Auditory rhythm synchronization hits (Target 0) |
+| `mus_misses_0` | `float`/`int` | Auditory rhythm synchronization misses (Target 0) |
+| `vis_hits_1_4` | `float`/`int` | Visual-spatial tracking hits across dynamic quadrants 1 to 4 |
+| `vis_misses_1_4` | `float`/`int` | Visual-spatial tracking misses across dynamic quadrants 1 to 4 |
+
+* **Response Status**: `200 OK`
+* **Response Schema**:
+  ```json
+  {
+    "risk_score": 0.08,
+    "is_at_risk": false
+  }
+  ```
+
+| Response Field | Type | Description |
+| :--- | :--- | :--- |
+| `risk_score` | `float` | Posterior probability $P(\text{class}=1 \mid \mathbf{x}) \in [0.0, 1.0]$ |
+| `is_at_risk` | `boolean` | Binary classification flag (`true` if `risk_score > 0.5`) |
+
+* **Error Responses**:
+  * `400 Bad Request`: Missing required telemetry keys or non-numeric values.
+  * `503 Service Unavailable`: Model or scaler artifacts missing.
+
+### 🛠️ Microservice Local Run & Render Deployment
+
+#### Local Execution
+```bash
+# 1. Install Python dependencies
+pip install -r requirements.txt
+
+# 2. Run Flask inference server
+python app.py
+```
+*Server listens on `http://localhost:5000`.*
+
+#### Render Web Service Deployment
+* **Environment**: `Python 3`
+* **Build Command**: `pip install -r requirements.txt`
+* **Start Command**: `gunicorn app:app`
+* **Port**: Automatically bound via `$PORT`
+
+---
+
 ## 🔮 Phase 2 Extension Architecture
 1. **Handwriting Tracing Module**:
    - Preview & interactive telemetry available at `/handwriting-preview`.
    - Data schema prepared in `writingSessions` recording `[{x, y, t, pressure}]`, pen lifts, duration, and bounding box ratios.
 2. **Level 2 ML Predictive Risk Model**:
-   - Hooked up in `backend/src/engine/mlEngineStub.js`.
-   - Designed to run an ensemble Logistic Regression / Decision Tree alongside Level 1 once sufficient anonymized session datasets are accumulated.
+   - Implemented in `app.py` and connected via `frontend/src/services/telemetryService.js`.
+   - Evaluates non-verbal cognitive telemetry from auditory rhythm and visual-spatial tracking games.
+
