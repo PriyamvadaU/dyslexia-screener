@@ -1,6 +1,6 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { authRouter } from './routes/authRoutes.js';
 import { childRouter } from './routes/childRoutes.js';
 import { sessionRouter } from './routes/sessionRoutes.js';
@@ -8,8 +8,6 @@ import { configRouter } from './routes/configRoutes.js';
 import { mlRouter } from './routes/mlRoutes.js';
 import { questionRouter } from './routes/questionRoutes.js';
 import { readingRouter } from './routes/readingRoutes.js';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;

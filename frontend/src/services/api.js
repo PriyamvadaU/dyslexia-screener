@@ -9,6 +9,13 @@ async function handleResponse(res) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const errorMsg = data.error || data.message || `Request failed with status ${res.status}`;
+    if (
+      (res.status === 401 || res.status === 403) &&
+      typeof window !== 'undefined' &&
+      /token/i.test(errorMsg)
+    ) {
+      window.dispatchEvent(new CustomEvent('lexiscreen:auth-expired', { detail: { message: errorMsg } }));
+    }
     throw new Error(errorMsg);
   }
   return data;
