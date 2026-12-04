@@ -34,6 +34,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { MedicalDisclaimer } from '../components/MedicalDisclaimer';
+import { HandwritingCanvasStep } from '../components/HandwritingCanvasStep';
+import { SensorimotorGame } from '../components/SensorimotorGame';
 
 const TEST_PASSAGES = {
   'UKG': "Look at the red ball. The puppy runs fast. The sun is warm and bright.",
@@ -43,17 +45,19 @@ const TEST_PASSAGES = {
   'default': "Look at the red ball. The puppy runs fast. The sun is warm and bright."
 };
 
-// Available Assessment Modules (derived from verified existing question bank & screening architecture)
+// Available Assessment Modules (derived from verified existing question bank & multimodal screening architecture)
 const ASSESSMENT_MODULES = [
   {
     id: 'full_screening',
-    title: 'Comprehensive Screening Assessment',
-    badge: 'Standard 2-Step',
-    description: '10 balanced multimodal literacy questions followed by oral reading fluency evaluation.',
+    title: 'Comprehensive 4-Modality Screening',
+    badge: 'Full Multimodal',
+    description: '10 phonological & reversal items, oral reading fluency, canvas handwriting kinematics, and 16s sensorimotor sync.',
     icon: ClipboardCheck,
     color: 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-900 dark:text-indigo-200',
     available: true,
     hasOralReading: true,
+    hasHandwriting: true,
+    hasSensorimotorGame: true,
     questionCount: 10
   },
   {
@@ -65,28 +69,34 @@ const ASSESSMENT_MODULES = [
     color: 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200',
     available: true,
     hasOralReading: false,
+    hasHandwriting: false,
+    hasSensorimotorGame: false,
     questionCount: 10
   },
   {
     id: 'letter_orientation',
     title: 'Letter Orientation & Mirror Discrimination',
-    badge: 'Spatial Focus',
-    description: 'Targeted visual screening isolating mirror-letter confusion (b/d, p/q, m/w patterns).',
+    badge: 'Spatial + Tracing',
+    description: 'Targeted visual discrimination plus letter-tracing kinematics isolating mirror-letter confusion (b/d, p/q, m/w).',
     icon: Layers,
     color: 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200',
     available: true,
     hasOralReading: false,
+    hasHandwriting: true,
+    hasSensorimotorGame: false,
     questionCount: 10
   },
   {
-    id: 'handwriting_hardware',
-    title: 'Handwriting & Kinematic Screening',
-    badge: 'Hardware Extension',
-    description: 'External USB/digital whiteboard drawing kinematic stroke analysis. Scheduled for next release.',
+    id: 'handwriting_motor',
+    title: 'Handwriting & Graphomotor Kinematics',
+    badge: 'Web Canvas Active',
+    description: 'Browser-native HTML5 canvas stroke analysis measuring angular jitter, velocity CV, pen lifts, and stem-loop reversals.',
     icon: PenTool,
-    color: 'border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/40 text-zinc-400 opacity-60',
-    available: false,
+    color: 'border-purple-500 bg-purple-50/50 dark:bg-purple-950/20 text-purple-900 dark:text-purple-200',
+    available: true,
     hasOralReading: false,
+    hasHandwriting: true,
+    hasSensorimotorGame: false,
     questionCount: 0
   }
 ];
@@ -96,7 +106,7 @@ export function TestMode({ onOpenChildModal }) {
   const { voicePersona, voiceSpeed } = useAccessibility();
   const navigate = useNavigate();
 
-  // Test Phase: 'hub' | 'questions' | 'speech' | 'submitting'
+  // Test Phase: 'hub' | 'questions' | 'speech' | 'handwriting' | 'sensorimotor' | 'submitting'
   const [phase, setPhase] = useState('hub');
   const [selectedModule, setSelectedModule] = useState(ASSESSMENT_MODULES[0]);
 
@@ -118,6 +128,10 @@ export function TestMode({ onOpenChildModal }) {
   const speechTrackerRef = useRef(null);
   const timerIntervalRef = useRef(null);
 
+  // Section 3 & 4: Handwriting & Sensorimotor Telemetry State
+  const [handwritingTelemetry, setHandwritingTelemetry] = useState(null);
+  const [sensorimotorTelemetry, setSensorimotorTelemetry] = useState(null);
+
   const gradeKey = activeChild?.grade === 'K' ? 'UKG' : (activeChild?.grade || 'UKG');
   const targetPassage = TEST_PASSAGES[gradeKey] || TEST_PASSAGES['default'];
 
@@ -133,6 +147,14 @@ export function TestMode({ onOpenChildModal }) {
     setConfusedPairs({});
     setTranscript('');
     setSpeechError('');
+    setHandwritingTelemetry(null);
+    setSensorimotorTelemetry(null);
+
+    if (module.questionCount === 0 && module.hasHandwriting) {
+      setQuestions([]);
+      setPhase('handwriting');
+      return;
+    }
 
     try {
       setLoadingQuestions(true);
@@ -249,8 +271,11 @@ export function TestMode({ onOpenChildModal }) {
       confetti({ particleCount: 40, spread: 50 });
       if (selectedModule.hasOralReading) {
         setPhase('speech');
+      } else if (selectedModule.hasHandwriting) {
+        setPhase('handwriting');
+      } else if (selectedModule.hasSensorimotorGame) {
+        setPhase('sensorimotor');
       } else {
-        // Direct submit for modular screener without speech passage
         handleSubmitAssessmentResults();
       }
     }
@@ -297,8 +322,51 @@ export function TestMode({ onOpenChildModal }) {
     }
   };
 
+  // Finish Speech Step -> Advance to Handwriting or Sensorimotor or Submit
+  const handleFinishSpeechStep = async () => {
+    if (speechTrackerRef.current && isRecording) {
+      await speechTrackerRef.current.stop();
+    }
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    setIsRecording(false);
+
+    if (selectedModule.hasHandwriting) {
+      setPhase('handwriting');
+    } else if (selectedModule.hasSensorimotorGame) {
+      setPhase('sensorimotor');
+    } else {
+      await handleSubmitAssessmentResults();
+    }
+  };
+
+  const handleCompleteHandwritingStep = async (hwPayload) => {
+    setHandwritingTelemetry(hwPayload);
+    if (selectedModule.hasSensorimotorGame) {
+      setPhase('sensorimotor');
+    } else {
+      await handleSubmitAssessmentResults(hwPayload, null);
+    }
+  };
+
+  const handleSkipHandwritingStep = async () => {
+    setHandwritingTelemetry(null);
+    if (selectedModule.hasSensorimotorGame) {
+      setPhase('sensorimotor');
+    } else {
+      await handleSubmitAssessmentResults(null, null);
+    }
+  };
+
+  const handleCompleteSensorimotorStep = async (gameStats) => {
+    setSensorimotorTelemetry(gameStats);
+    await handleSubmitAssessmentResults(handwritingTelemetry, gameStats);
+  };
+
   // Stop Speech & Submit to Multimodal Backend Scoring Engine
-  const handleSubmitAssessmentResults = async () => {
+  const handleSubmitAssessmentResults = async (overrideHw = null, overrideGame = null) => {
+    const activeHw = overrideHw ?? handwritingTelemetry;
+    const activeGame = overrideGame ?? sensorimotorTelemetry;
+
     let metrics = {
       durationSec: Math.max(5, speechTimer),
       wordsSpoken: transcript ? transcript.trim().split(/\s+/).length : 0,
@@ -341,76 +409,35 @@ export function TestMode({ onOpenChildModal }) {
     const reversalAttempts = questionResultsList.filter(r => r.isReversalTest).length;
     const avgCardReactionTime = flashcardResultsSum(questionResultsList) / (flashcardTotal || 1);
 
-    // 2b. Compute Auditory Rhythm & Visual-Spatial Mini-Game Hits & Misses (DGames Telemetry)
-    const isAuditoryItem = (item) => {
-      const type = (item?.type || '').toLowerCase();
-      const cat = (item?.category || '').toLowerCase();
-      const dom = (item?.domain || '').toLowerCase();
-      return type.includes('sound') || type.includes('audio') || type.includes('listening') ||
-             cat.includes('sound') || cat.includes('rhym') || cat.includes('auditory') || cat.includes('phon') ||
-             dom.includes('sound') || dom.includes('listening') || dom.includes('phon');
-    };
-
-    const auditoryItems = questionResultsList.filter(isAuditoryItem);
-    const visualItems = questionResultsList.filter(item => !isAuditoryItem(item));
-
-    let mus_hits_0 = auditoryItems.filter(r => r.isCorrect).length;
-    let mus_misses_0 = auditoryItems.filter(r => !r.isCorrect).length;
-    let vis_hits_1_4 = visualItems.filter(r => r.isCorrect).length;
-    let vis_misses_1_4 = visualItems.filter(r => !r.isCorrect).length;
-
-    // Distribute evenly if an assessment module was focused on a single modality
-    if (auditoryItems.length === 0 && visualItems.length > 0) {
-      const half = Math.ceil(visualItems.length / 2);
-      const halfA = visualItems.slice(0, half);
-      const halfB = visualItems.slice(half);
-      mus_hits_0 = halfA.filter(r => r.isCorrect).length;
-      mus_misses_0 = halfA.filter(r => !r.isCorrect).length;
-      vis_hits_1_4 = halfB.filter(r => r.isCorrect).length;
-      vis_misses_1_4 = halfB.filter(r => !r.isCorrect).length;
-    } else if (visualItems.length === 0 && auditoryItems.length > 0) {
-      const half = Math.ceil(auditoryItems.length / 2);
-      const halfA = auditoryItems.slice(0, half);
-      const halfB = auditoryItems.slice(half);
-      mus_hits_0 = halfA.filter(r => r.isCorrect).length;
-      mus_misses_0 = halfA.filter(r => !r.isCorrect).length;
-      vis_hits_1_4 = halfB.filter(r => r.isCorrect).length;
-      vis_misses_1_4 = halfB.filter(r => !r.isCorrect).length;
-    }
-
-    // Objective 4: Construct the Telemetry Payload with exact keys
-    const telemetryPayload = {
-      mus_hits_0: parseInt(mus_hits_0, 10) || 0,
-      mus_misses_0: parseInt(mus_misses_0, 10) || 0,
-      vis_hits_1_4: parseInt(vis_hits_1_4, 10) || 0,
-      vis_misses_1_4: parseInt(vis_misses_1_4, 10) || 0
-    };
-
-    // Objective 5 & 6: Execute POST request to live Render backend & Alert Result
-    try {
-      const mlResponse = await fetch('https://dyslexia-screener-sh3t.onrender.com/predict', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(telemetryPayload)
-      });
-
-      if (mlResponse.ok) {
-        const mlData = await mlResponse.json();
-        const { is_at_risk, risk_score } = mlData;
-
-        // Display browser alert strictly preserving existing DOM/CSS
-        if (is_at_risk) {
-          alert("Elevated Risk Detected (Score: " + risk_score + "). We recommend a formal evaluation.");
-        } else {
-          alert("No significant risk markers detected (Score: " + risk_score + ").");
+    // 2b. Authentic DGames Sensorimotor Inference (only when SensorimotorGame completed)
+    let dgamesPrediction = null;
+    if (activeGame) {
+      const telemetryPayload = {
+        mus_hits_0: parseInt(activeGame.mus_hits_0, 10) || 0,
+        mus_misses_0: parseInt(activeGame.mus_misses_0, 10) || 0,
+        vis_hits_1_4: parseInt(activeGame.vis_hits_1_4, 10) || 0,
+        vis_misses_1_4: parseInt(activeGame.vis_misses_1_4, 10) || 0
+      };
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 8000);
+        const mlResponse = await fetch('https://dyslexia-screener-sh3t.onrender.com/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(telemetryPayload),
+          signal: controller.signal
+        });
+        clearTimeout(tid);
+        if (mlResponse.ok) {
+          const mlData = await mlResponse.json();
+          dgamesPrediction = {
+            ...mlData,
+            telemetry: activeGame
+          };
         }
-      } else {
-        console.error('[ML Microservice] Non-OK response status from /predict:', mlResponse.status);
+      } catch (networkError) {
+        console.warn('[ML Microservice] DGames endpoint unavailable, continuing with Level 1/2 backend scoring:', networkError.message);
       }
-    } catch (networkError) {
-      console.error('[ML Microservice] Failed to query live prediction API:', networkError);
     }
 
     // 3. Compile Reading Telemetry Payload
@@ -424,8 +451,6 @@ export function TestMode({ onOpenChildModal }) {
     };
 
     // 4a. Try to get structured ReadingAnalysis from /api/reading/analyze
-    //     Non-blocking: if unavailable or SPEECH_SERVICE_URL absent, degrades to null.
-    //     The Web Speech API transcript in readingTelemetry remains the fallback.
     let readingAnalysis = null;
     if (selectedModule.hasOralReading && (metrics.transcript || transcript) && targetPassage) {
       try {
@@ -443,8 +468,6 @@ export function TestMode({ onOpenChildModal }) {
           readingAnalysis = analysisResult.analysis;
         }
       } catch (e) {
-        // Expected when SPEECH_SERVICE_URL is absent or service is sleeping.
-        // Web Speech telemetry in readingTelemetry is sufficient for scoring.
         console.warn('[TestMode] /api/reading/analyze unavailable, using Web Speech telemetry:', e.message);
       }
     }
@@ -464,13 +487,15 @@ export function TestMode({ onOpenChildModal }) {
       averageHesitationMs: Math.round((metrics.averageHesitationMs + avgCardReactionTime) / 2),
       transcript: metrics.transcript || transcript,
       targetPassage,
-      readingAnalysis  // null when speech service unavailable — handled gracefully by extractReadingFeatures
+      readingAnalysis,
+      dgamesPrediction
     };
 
     try {
       const response = await api.submitTestSession(activeChild.id, {
         rawFeatures,
         readingTelemetry: readingPayload,
+        handwritingTelemetry: activeHw || undefined,
         flashcardResults: questionResultsList
       });
       confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
@@ -615,13 +640,19 @@ export function TestMode({ onOpenChildModal }) {
         </button>
       </div>
 
-      {/* Progress Indicator */}
-      <div className="grid grid-cols-2 gap-3 text-center text-xs font-bold text-zinc-500 dark:text-zinc-400">
-        <div className={`p-3 rounded-2xl border transition-all ${phase === 'questions' ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
-          1. Questions ({Object.keys(selectedAnswers).length}/{questions.length || 10})
+      {/* 4-Pillar Progress Indicator */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+        <div className={`p-2.5 rounded-2xl border transition-all ${phase === 'questions' ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
+          1. Discrimination ({Object.keys(selectedAnswers).length}/{questions.length || 0})
         </div>
-        <div className={`p-3 rounded-2xl border transition-all ${phase === 'speech' ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
-          2. Voice & Oral Reading Fluency {selectedModule.hasOralReading ? '' : '(Optional)'}
+        <div className={`p-2.5 rounded-2xl border transition-all ${phase === 'speech' ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
+          2. Oral Fluency {selectedModule.hasOralReading ? '' : '(Skipped)'}
+        </div>
+        <div className={`p-2.5 rounded-2xl border transition-all ${phase === 'handwriting' ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-600 dark:text-purple-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
+          3. Motor Tracing {selectedModule.hasHandwriting ? '' : '(Optional)'}
+        </div>
+        <div className={`p-2.5 rounded-2xl border transition-all ${phase === 'sensorimotor' ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-600 dark:text-emerald-300 shadow-sm' : 'border-zinc-200 dark:border-zinc-700'}`}>
+          4. Rhythm & Visual {selectedModule.hasSensorimotorGame ? '' : '(Optional)'}
         </div>
       </div>
 
@@ -781,13 +812,22 @@ export function TestMode({ onOpenChildModal }) {
                   </div>
 
                   <button
-                    onClick={handleSubmitAssessmentResults}
+                    onClick={handleFinishSpeechStep}
                     className="px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-xl hover:shadow-2xl transition-all flex items-center gap-3"
                   >
                     <Square className="w-4 h-4 fill-current" />
-                    <span>Finished Reading — Submit Assessment</span>
+                    <span>{selectedModule.hasHandwriting ? 'Finished Reading — Continue to Tracing →' : 'Finished Reading — Submit Assessment'}</span>
                   </button>
                 </div>
+              )}
+
+              {!isRecording && (
+                <button
+                  onClick={handleFinishSpeechStep}
+                  className="text-xs font-semibold text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 underline"
+                >
+                  Microphone unavailable? Continue without audio →
+                </button>
               )}
             </div>
 
@@ -812,13 +852,34 @@ export function TestMode({ onOpenChildModal }) {
         </div>
       )}
 
+      {/* SECTION 3: INTEGRATED HANDWRITING KINEMATICS CANVAS */}
+      {phase === 'handwriting' && (
+        <div className="animate-in fade-in">
+          <HandwritingCanvasStep
+            targetChar="b"
+            onComplete={handleCompleteHandwritingStep}
+            onSkip={selectedModule.questionCount > 0 ? handleSkipHandwritingStep : null}
+          />
+        </div>
+      )}
+
+      {/* SECTION 4: GENUINE DGAMES SENSORIMOTOR MINI-GAMES */}
+      {phase === 'sensorimotor' && (
+        <div className="animate-in fade-in">
+          <SensorimotorGame
+            onComplete={handleCompleteSensorimotorStep}
+            onSkip={() => handleSubmitAssessmentResults(handwritingTelemetry, null)}
+          />
+        </div>
+      )}
+
       {/* SUBMITTING SPINNER */}
       {phase === 'submitting' && (
         <div className="p-12 text-center space-y-4 bg-white dark:bg-zinc-800 rounded-3xl border border-zinc-200 dark:border-zinc-700 shadow-xl">
           <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <h3 className="text-lg font-bold">Computing Screening Risk Analysis...</h3>
+          <h3 className="text-lg font-bold">Computing Multimodal Screening & Explainability Analysis...</h3>
           <p className="text-xs text-zinc-500">
-            Analyzing phonological decoding rate (WPM), acoustic pauses, and picture choice accuracy...
+            Fusing visual reversals, phonological decoding, oral pauses, canvas kinematics, and TreeSHAP attributions...
           </p>
         </div>
       )}

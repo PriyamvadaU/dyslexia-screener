@@ -2,15 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { predictLevel2Risk, compareLevel1AndLevel2, mlModelMetadata } from '../src/engine/mlEngine.js';
 
-test('Level 2 ML Engine - Metadata & Features', () => {
+test('Level 2 ML Engine - Real-Data Metadata & Honest Metrics', () => {
   assert.equal(mlModelMetadata.status, 'active');
-  assert.equal(mlModelMetadata.version, '2.1.0');
+  assert.equal(mlModelMetadata.version, '3.0.0-real-data');
+  assert.equal(mlModelMetadata.trainingCohortSize, 5039);
   assert.ok(mlModelMetadata.features.includes('reversal_error_rate'));
   assert.ok(mlModelMetadata.features.includes('handwriting_jitter'));
-  assert.ok(mlModelMetadata.evaluationMetrics.accuracy > 0.90);
+  assert.ok(mlModelMetadata.evaluationMetrics.roc_auc > 0.80);
+  assert.ok(mlModelMetadata.evaluationMetrics.cv_roc_auc > 0.84);
 });
 
-test('Level 2 ML Engine - Low Risk Prediction', () => {
+test('Level 2 ML Engine - Low Risk Prediction & Shapley Attributions', () => {
   const lowRiskVector = {
     reversalErrorRate: 0.0,
     wpmDeficitRatio: -0.1,
@@ -32,9 +34,11 @@ test('Level 2 ML Engine - Low Risk Prediction', () => {
   assert.ok(prediction.probabilities.low > 0.50);
   assert.ok(prediction.mlRiskScore < 35.0);
   assert.ok(prediction.confidencePct >= 50);
+  assert.equal(typeof prediction.featureContributions.reversal_error_rate, 'number');
+  assert.equal(typeof prediction.featureContributions.handwriting_kinematics, 'number');
 });
 
-test('Level 2 ML Engine - High Risk Prediction', () => {
+test('Level 2 ML Engine - High Risk Prediction & Shapley Drivers', () => {
   const highRiskVector = {
     reversalErrorRate: 0.75,
     wpmDeficitRatio: 0.70,
@@ -55,6 +59,8 @@ test('Level 2 ML Engine - High Risk Prediction', () => {
   assert.ok(prediction.probabilities.high > 0.50);
   assert.ok(prediction.mlRiskScore >= 65.0);
   assert.ok(prediction.topFrictionDrivers.length > 0);
+  assert.ok(prediction.featureContributions.reversal_error_rate > 0);
+  assert.ok(prediction.featureContributions.handwriting_kinematics > 0);
 });
 
 test('Level 2 ML Engine - Level 1 vs Level 2 Comparison', () => {

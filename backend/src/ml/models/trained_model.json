@@ -1,0 +1,738 @@
+{
+  "version": "3.0.0-real-data",
+  "methodology": "Real-Data Empirical Screening (Dytective n=5,039 + DGames n=137) with TreeSHAP",
+  "trainedDate": "2026-12-04T21:25:00Z",
+  "dytective": {
+    "total_samples": 5039,
+    "desktop_samples": 3644,
+    "tablet_samples": 1395,
+    "train_samples": 4031,
+    "test_samples": 1008,
+    "positive_prevalence": 0.1072,
+    "primary_model": "HistGradientBoostingClassifier (class_weight='balanced')",
+    "optimal_screening_threshold": 0.2494,
+    "model_benchmarks": {
+      "LogisticRegression": {
+        "cv_roc_auc": 0.8269,
+        "holdout_default_0_50": {
+          "threshold": 0.5,
+          "accuracy": 0.749,
+          "balanced_accuracy": 0.7657,
+          "sensitivity_recall": 0.787,
+          "specificity": 0.7444,
+          "precision": 0.2698,
+          "f1_positive": 0.4019,
+          "f1_macro": 0.6215,
+          "roc_auc": 0.8338,
+          "pr_auc": 0.4245,
+          "confusion_matrix": [
+            [
+              670,
+              230
+            ],
+            [
+              23,
+              85
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 670,
+            "fp": 230,
+            "fn": 23,
+            "tp": 85
+          }
+        },
+        "holdout_youden_screening": {
+          "threshold": 0.3891,
+          "accuracy": 0.6845,
+          "balanced_accuracy": 0.7541,
+          "sensitivity_recall": 0.8426,
+          "specificity": 0.6656,
+          "precision": 0.2321,
+          "f1_positive": 0.364,
+          "f1_macro": 0.5771,
+          "roc_auc": 0.8338,
+          "pr_auc": 0.4245,
+          "confusion_matrix": [
+            [
+              599,
+              301
+            ],
+            [
+              17,
+              91
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 599,
+            "fp": 301,
+            "fn": 17,
+            "tp": 91
+          }
+        }
+      },
+      "RandomForest": {
+        "cv_roc_auc": 0.8437,
+        "holdout_default_0_50": {
+          "threshold": 0.5,
+          "accuracy": 0.8641,
+          "balanced_accuracy": 0.6917,
+          "sensitivity_recall": 0.4722,
+          "specificity": 0.9111,
+          "precision": 0.3893,
+          "f1_positive": 0.4268,
+          "f1_macro": 0.6748,
+          "roc_auc": 0.8076,
+          "pr_auc": 0.3652,
+          "confusion_matrix": [
+            [
+              820,
+              80
+            ],
+            [
+              57,
+              51
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 820,
+            "fp": 80,
+            "fn": 57,
+            "tp": 51
+          }
+        },
+        "holdout_youden_screening": {
+          "threshold": 0.3553,
+          "accuracy": 0.7659,
+          "balanced_accuracy": 0.7548,
+          "sensitivity_recall": 0.7407,
+          "specificity": 0.7689,
+          "precision": 0.2778,
+          "f1_positive": 0.404,
+          "f1_macro": 0.6292,
+          "roc_auc": 0.8076,
+          "pr_auc": 0.3652,
+          "confusion_matrix": [
+            [
+              692,
+              208
+            ],
+            [
+              28,
+              80
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 692,
+            "fp": 208,
+            "fn": 28,
+            "tp": 80
+          }
+        }
+      },
+      "ExtraTrees": {
+        "cv_roc_auc": 0.8345,
+        "holdout_default_0_50": {
+          "threshold": 0.5,
+          "accuracy": 0.874,
+          "balanced_accuracy": 0.5954,
+          "sensitivity_recall": 0.2407,
+          "specificity": 0.95,
+          "precision": 0.3662,
+          "f1_positive": 0.2905,
+          "f1_macro": 0.6107,
+          "roc_auc": 0.8141,
+          "pr_auc": 0.3235,
+          "confusion_matrix": [
+            [
+              855,
+              45
+            ],
+            [
+              82,
+              26
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 855,
+            "fp": 45,
+            "fn": 82,
+            "tp": 26
+          }
+        },
+        "holdout_youden_screening": {
+          "threshold": 0.288,
+          "accuracy": 0.6806,
+          "balanced_accuracy": 0.7478,
+          "sensitivity_recall": 0.8333,
+          "specificity": 0.6622,
+          "precision": 0.2284,
+          "f1_positive": 0.3586,
+          "f1_macro": 0.5729,
+          "roc_auc": 0.8141,
+          "pr_auc": 0.3235,
+          "confusion_matrix": [
+            [
+              596,
+              304
+            ],
+            [
+              18,
+              90
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 596,
+            "fp": 304,
+            "fn": 18,
+            "tp": 90
+          }
+        }
+      },
+      "HistGradientBoosting": {
+        "cv_roc_auc": 0.8551,
+        "holdout_default_0_50": {
+          "threshold": 0.5,
+          "accuracy": 0.8671,
+          "balanced_accuracy": 0.7341,
+          "sensitivity_recall": 0.5648,
+          "specificity": 0.9033,
+          "precision": 0.4122,
+          "f1_positive": 0.4766,
+          "f1_macro": 0.7002,
+          "roc_auc": 0.8359,
+          "pr_auc": 0.4111,
+          "confusion_matrix": [
+            [
+              813,
+              87
+            ],
+            [
+              47,
+              61
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 813,
+            "fp": 87,
+            "fn": 47,
+            "tp": 61
+          }
+        },
+        "holdout_youden_screening": {
+          "threshold": 0.2494,
+          "accuracy": 0.7748,
+          "balanced_accuracy": 0.772,
+          "sensitivity_recall": 0.7685,
+          "specificity": 0.7756,
+          "precision": 0.2912,
+          "f1_positive": 0.4224,
+          "f1_macro": 0.6413,
+          "roc_auc": 0.8359,
+          "pr_auc": 0.4111,
+          "confusion_matrix": [
+            [
+              698,
+              202
+            ],
+            [
+              25,
+              83
+            ]
+          ],
+          "tn_fp_fn_tp": {
+            "tn": 698,
+            "fp": 202,
+            "fn": 25,
+            "tp": 83
+          }
+        }
+      }
+    },
+    "ablation_study": {
+      "Demographics Only": {
+        "n_features": 4,
+        "cv_roc_auc": 0.7005,
+        "test_roc_auc": 0.7355,
+        "balanced_accuracy": 0.7004,
+        "sensitivity": 0.6852,
+        "specificity": 0.7156
+      },
+      "Visual Discrimination Only": {
+        "n_features": 68,
+        "cv_roc_auc": 0.767,
+        "test_roc_auc": 0.7525,
+        "balanced_accuracy": 0.6957,
+        "sensitivity": 0.6759,
+        "specificity": 0.7156
+      },
+      "Phonological Decoding Only": {
+        "n_features": 58,
+        "cv_roc_auc": 0.7899,
+        "test_roc_auc": 0.7657,
+        "balanced_accuracy": 0.7015,
+        "sensitivity": 0.713,
+        "specificity": 0.69
+      },
+      "Sequential Fluency Only": {
+        "n_features": 58,
+        "cv_roc_auc": 0.8444,
+        "test_roc_auc": 0.832,
+        "balanced_accuracy": 0.7669,
+        "sensitivity": 0.787,
+        "specificity": 0.7467
+      },
+      "Full Multimodal Fusion": {
+        "n_features": 179,
+        "cv_roc_auc": 0.8632,
+        "test_roc_auc": 0.8359,
+        "balanced_accuracy": 0.7752,
+        "sensitivity": 0.787,
+        "specificity": 0.7633
+      }
+    },
+    "top_shap_features": [
+      [
+        "native_lang",
+        0.67792
+      ],
+      [
+        "age",
+        0.5135
+      ],
+      [
+        "Clicks24",
+        0.32285
+      ],
+      [
+        "Clicks28",
+        0.30179
+      ],
+      [
+        "Clicks25",
+        0.27366
+      ],
+      [
+        "seq_hits_sum",
+        0.17517
+      ],
+      [
+        "Clicks27",
+        0.12867
+      ],
+      [
+        "Hits24",
+        0.11764
+      ],
+      [
+        "Accuracy7",
+        0.11252
+      ],
+      [
+        "Hits4",
+        0.10325
+      ],
+      [
+        "vis_misses_sum",
+        0.10191
+      ],
+      [
+        "Hits28",
+        0.1016
+      ],
+      [
+        "Hits20",
+        0.09353
+      ],
+      [
+        "Hits22",
+        0.08973
+      ],
+      [
+        "global_missrate",
+        0.08495
+      ]
+    ],
+    "domain_shap_share_pct": {
+      "Visual-Spatial & Reversals": 23.37,
+      "Phonological Decoding": 19.21,
+      "Sequential Fluency & Memory": 36.81,
+      "Global Efficiency & Demographics": 20.61
+    },
+    "all_features": [
+      "age",
+      "native_lang",
+      "other_lang",
+      "is_tablet",
+      "Clicks1",
+      "Hits1",
+      "Misses1",
+      "Accuracy1",
+      "Missrate1",
+      "Clicks2",
+      "Hits2",
+      "Misses2",
+      "Accuracy2",
+      "Missrate2",
+      "Clicks3",
+      "Hits3",
+      "Misses3",
+      "Accuracy3",
+      "Missrate3",
+      "Clicks4",
+      "Hits4",
+      "Misses4",
+      "Accuracy4",
+      "Missrate4",
+      "Clicks5",
+      "Hits5",
+      "Misses5",
+      "Accuracy5",
+      "Missrate5",
+      "Clicks6",
+      "Hits6",
+      "Misses6",
+      "Accuracy6",
+      "Missrate6",
+      "Clicks7",
+      "Hits7",
+      "Misses7",
+      "Accuracy7",
+      "Missrate7",
+      "Clicks8",
+      "Hits8",
+      "Misses8",
+      "Accuracy8",
+      "Missrate8",
+      "Clicks9",
+      "Hits9",
+      "Misses9",
+      "Accuracy9",
+      "Missrate9",
+      "Clicks10",
+      "Hits10",
+      "Misses10",
+      "Accuracy10",
+      "Missrate10",
+      "Clicks11",
+      "Hits11",
+      "Misses11",
+      "Accuracy11",
+      "Missrate11",
+      "Clicks12",
+      "Hits12",
+      "Misses12",
+      "Accuracy12",
+      "Missrate12",
+      "Clicks13",
+      "Hits13",
+      "Misses13",
+      "Accuracy13",
+      "Missrate13",
+      "Clicks14",
+      "Hits14",
+      "Misses14",
+      "Accuracy14",
+      "Missrate14",
+      "Clicks15",
+      "Hits15",
+      "Misses15",
+      "Accuracy15",
+      "Missrate15",
+      "Clicks16",
+      "Hits16",
+      "Misses16",
+      "Accuracy16",
+      "Missrate16",
+      "Clicks17",
+      "Hits17",
+      "Misses17",
+      "Accuracy17",
+      "Missrate17",
+      "Clicks18",
+      "Hits18",
+      "Misses18",
+      "Accuracy18",
+      "Missrate18",
+      "Clicks19",
+      "Hits19",
+      "Misses19",
+      "Accuracy19",
+      "Missrate19",
+      "Clicks20",
+      "Hits20",
+      "Misses20",
+      "Accuracy20",
+      "Missrate20",
+      "Clicks21",
+      "Hits21",
+      "Misses21",
+      "Accuracy21",
+      "Missrate21",
+      "Clicks22",
+      "Hits22",
+      "Misses22",
+      "Accuracy22",
+      "Missrate22",
+      "Clicks23",
+      "Hits23",
+      "Misses23",
+      "Accuracy23",
+      "Missrate23",
+      "Clicks24",
+      "Hits24",
+      "Misses24",
+      "Accuracy24",
+      "Missrate24",
+      "Clicks25",
+      "Hits25",
+      "Misses25",
+      "Accuracy25",
+      "Missrate25",
+      "Clicks26",
+      "Hits26",
+      "Misses26",
+      "Accuracy26",
+      "Missrate26",
+      "Clicks27",
+      "Hits27",
+      "Misses27",
+      "Accuracy27",
+      "Missrate27",
+      "Clicks28",
+      "Hits28",
+      "Misses28",
+      "Accuracy28",
+      "Missrate28",
+      "Clicks29",
+      "Hits29",
+      "Misses29",
+      "Accuracy29",
+      "Missrate29",
+      "Clicks30",
+      "Hits30",
+      "Misses30",
+      "Accuracy30",
+      "Missrate30",
+      "Clicks31",
+      "Hits31",
+      "Misses31",
+      "Accuracy31",
+      "Missrate31",
+      "Clicks32",
+      "Hits32",
+      "Misses32",
+      "Accuracy32",
+      "Missrate32",
+      "vis_accuracy",
+      "vis_missrate",
+      "vis_hits_sum",
+      "vis_misses_sum",
+      "phon_accuracy",
+      "phon_missrate",
+      "phon_hits_sum",
+      "phon_misses_sum",
+      "seq_accuracy",
+      "seq_missrate",
+      "seq_hits_sum",
+      "seq_misses_sum",
+      "global_accuracy",
+      "global_missrate",
+      "hit_efficiency"
+    ]
+  },
+  "domainModel": {
+    "features": [
+      "age",
+      "native_lang",
+      "other_lang",
+      "is_tablet",
+      "vis_accuracy",
+      "vis_missrate",
+      "phon_accuracy",
+      "phon_missrate",
+      "seq_accuracy",
+      "seq_missrate",
+      "global_accuracy",
+      "hit_efficiency"
+    ],
+    "imputer_medians": [
+      10.0,
+      0.0,
+      1.0,
+      0.0,
+      0.786111111111111,
+      0.125,
+      0.7337566137566137,
+      0.2125,
+      0.3643162393162393,
+      0.18001680672268908,
+      0.6457631743936891,
+      0.48223350253807107
+    ],
+    "scaler_mean": [
+      10.52914909451749,
+      0.4577028032746217,
+      0.6063011659637807,
+      0.27859092036715455,
+      0.7701713594601484,
+      0.15481604834292384,
+      0.7099937146420375,
+      0.2275471885959631,
+      0.3555511462274439,
+      0.19742526660060683,
+      0.6217970288192687,
+      0.48088662940759774
+    ],
+    "scaler_scale": [
+      2.4787023848428635,
+      0.4982077349351118,
+      0.4885694035802291,
+      0.44830572097190136,
+      0.16708678292101364,
+      0.12514585468749376,
+      0.1538400172914007,
+      0.13325822639639898,
+      0.14107102979053338,
+      0.12190222309858496,
+      0.11395250391237782,
+      0.11989557725315583
+    ],
+    "lr_coef": [
+      -0.0024807240347939326,
+      0.807440325139919,
+      0.03214149700459256,
+      -0.44095541590811066,
+      0.19962199994154894,
+      0.09068381841536874,
+      -0.3963550913150911,
+      -0.163117706013275,
+      0.014906639030609053,
+      0.39644842081751414,
+      -0.051686396774422105,
+      0.2693455879853326
+    ],
+    "lr_intercept": -0.2420889141192344,
+    "rf_feature_importances": {
+      "age": 0.0395,
+      "native_lang": 0.1544,
+      "other_lang": 0.0333,
+      "is_tablet": 0.0355,
+      "vis_accuracy": 0.0853,
+      "vis_missrate": 0.0653,
+      "phon_accuracy": 0.0869,
+      "phon_missrate": 0.0704,
+      "seq_accuracy": 0.1096,
+      "seq_missrate": 0.1285,
+      "global_accuracy": 0.0754,
+      "hit_efficiency": 0.1159
+    },
+    "lr_metrics": {
+      "threshold": 0.5,
+      "accuracy": 0.7192,
+      "balanced_accuracy": 0.745,
+      "sensitivity_recall": 0.7778,
+      "specificity": 0.7122,
+      "precision": 0.2449,
+      "f1_positive": 0.3725,
+      "f1_macro": 0.5958,
+      "roc_auc": 0.7668,
+      "pr_auc": 0.2891,
+      "confusion_matrix": [
+        [
+          641,
+          259
+        ],
+        [
+          24,
+          84
+        ]
+      ],
+      "tn_fp_fn_tp": {
+        "tn": 641,
+        "fp": 259,
+        "fn": 24,
+        "tp": 84
+      }
+    },
+    "rf_metrics": {
+      "threshold": 0.43,
+      "accuracy": 0.7063,
+      "balanced_accuracy": 0.6889,
+      "sensitivity_recall": 0.6667,
+      "specificity": 0.7111,
+      "precision": 0.2169,
+      "f1_positive": 0.3273,
+      "f1_macro": 0.5697,
+      "roc_auc": 0.7497,
+      "pr_auc": 0.2796,
+      "confusion_matrix": [
+        [
+          640,
+          260
+        ],
+        [
+          36,
+          72
+        ]
+      ],
+      "tn_fp_fn_tp": {
+        "tn": 640,
+        "fp": 260,
+        "fn": 36,
+        "tp": 72
+      }
+    }
+  },
+  "dgamesModel": {
+    "cohort_size": 137,
+    "diagnosed_count": 51,
+    "control_count": 86,
+    "features": [
+      "mus_hits_0",
+      "mus_misses_0",
+      "vis_hits_1_4",
+      "vis_misses_1_4"
+    ],
+    "scaler_mean": [
+      5.693430656934306,
+      2.9197080291970803,
+      7.2700729927007295,
+      0.635036496350365
+    ],
+    "scaler_scale": [
+      3.301320337049902,
+      2.5774383088487167,
+      2.7219133717719948,
+      1.2074943134094636
+    ],
+    "cv_10fold_metrics": {
+      "threshold": 0.5,
+      "accuracy": 0.5693,
+      "balanced_accuracy": 0.5373,
+      "sensitivity_recall": 0.4118,
+      "specificity": 0.6628,
+      "precision": 0.42,
+      "f1_positive": 0.4158,
+      "f1_macro": 0.5374,
+      "roc_auc": 0.5876,
+      "pr_auc": 0.4605,
+      "confusion_matrix": [
+        [
+          57,
+          29
+        ],
+        [
+          30,
+          21
+        ]
+      ],
+      "tn_fp_fn_tp": {
+        "tn": 57,
+        "fp": 29,
+        "fn": 30,
+        "tp": 21
+      }
+    }
+  }
+}

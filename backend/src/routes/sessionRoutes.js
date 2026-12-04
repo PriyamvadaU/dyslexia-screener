@@ -339,7 +339,10 @@ sessionRouter.post('/test', (req, res) => {
     const level1Result = computeLevel1Score(unifiedPayload, child.grade, customConfig);
 
     // 4. Server-side Computation: Level 2 ML Predictive Risk Model
-    const level2Result = predictLevel2Risk(level1Result, child.grade);
+    const level2Result = predictLevel2Risk(
+      { ...level1Result, dgamesPrediction: unifiedPayload.dgamesPrediction || null },
+      child.grade
+    );
 
     // 5. Level 1 vs Level 2 Comparison Analysis
     const comparison = compareLevel1AndLevel2(level1Result, level2Result);

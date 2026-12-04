@@ -193,7 +193,7 @@ test('E2E Full Flow: Auth -> Consent -> Child -> Multimodal Test -> ML Inference
   const mlInfoRes = await fetch(`${baseUrl}/ml/model-info`);
   assert.equal(mlInfoRes.status, 200);
   const mlInfoData = await mlInfoRes.json();
-  assert.equal(mlInfoData.model.version, '2.1.0');
+  assert.equal(mlInfoData.model.version, '3.0.0-real-data');
 
   const mlPredictRes = await fetch(`${baseUrl}/ml/predict`, {
     method: 'POST',

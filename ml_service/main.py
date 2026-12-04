@@ -1,21 +1,30 @@
 """
-LexiScreen — Level 2 ML Inference Microservice (FastAPI)
-Deployable to Hugging Face Spaces (CPU Basic $0 Tier) and Render.com.
-Provides statistical risk predictions, calibrated probabilities, and feature importance explainability.
+LexiScreen — Level 2 ML Inference Microservice (FastAPI + Real-Data TreeSHAP)
+Trained on the peer-reviewed Dytective cohort (n = 5,039: Desktop + Tablet)
+from Rello et al. (PLOS ONE, 2020), replacing earlier synthetic Gaussian models.
+Provides calibrated probability predictions and TreeSHAP local feature attributions.
 """
 
 import os
 import json
 import math
-from typing import List, Dict, Optional, Any
-from fastapi import FastAPI, HTTPException
+from typing import List, Dict, Optional
+import joblib
+import numpy as np
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+try:
+    import shap
+    SHAP_AVAILABLE = True
+except ImportError:
+    SHAP_AVAILABLE = False
+
 app = FastAPI(
     title="LexiScreen Level 2 ML Risk Inference Service",
-    description="Statistical Multimodal Learning Difficulty Screening Microservice",
-    version="2.1.0"
+    description="Real-Data Multimodal Dyslexia Screening & TreeSHAP Explainability Microservice",
+    version="3.0.0-real-data",
 )
 
 app.add_middleware(
@@ -26,49 +35,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Standard Feature Order
-FEATURE_NAMES = [
-    'reversal_error_rate',
-    'wpm_deficit_ratio',
-    'decoding_accuracy_pct',
-    'pause_count',
-    'silence_ratio',
-    'avg_hesitation_ms',
-    'handwriting_jitter',
-    'handwriting_pen_lifts',
-    'handwriting_velocity_cv',
-    'handwriting_consistency'
-]
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(BASE_DIR)
+BUNDLE_PATH = os.path.join(ROOT_DIR, "ml", "artifacts", "trained_model.json")
+DOMAIN_JOBLIB_PATH = os.path.join(ROOT_DIR, "ml", "artifacts", "dytective_domain_model.joblib")
 
-# Standard Scaler Means & Scales (Trained on 1,500 pediatric samples)
-SCALER_MEAN = [0.224, 0.158, 85.12, 3.32, 0.228, 1512.4, 0.612, 2.45, 0.635, 74.2]
-SCALER_SCALE = [0.245, 0.312, 13.84, 2.94, 0.162, 942.1, 0.341, 1.82, 0.284, 17.6]
+_bundle = {}
+_domain_artifacts = None
+_rf_explainer = None
 
-# Logistic Regression Trained Parameters (3 classes: Low, Moderate, High)
-# Class 0: Low Risk
-LR_COEF_0 = [-1.45, -1.22, 1.15, -0.85, -0.92, -0.78, -1.32, -0.95, -1.05, 1.28]
-LR_INTERCEPT_0 = 0.85
+if os.path.exists(BUNDLE_PATH):
+    with open(BUNDLE_PATH, "r", encoding="utf-8") as f:
+        _bundle = json.load(f)
 
-# Class 1: Moderate Risk
-LR_COEF_1 = [0.25, 0.18, -0.15, 0.12, 0.14, 0.08, 0.22, 0.15, 0.18, -0.21]
-LR_INTERCEPT_1 = -0.32
+if os.path.exists(DOMAIN_JOBLIB_PATH):
+    try:
+        _domain_artifacts = joblib.load(DOMAIN_JOBLIB_PATH)
+        if SHAP_AVAILABLE and _domain_artifacts.get("rf") is not None:
+            _rf_explainer = shap.TreeExplainer(_domain_artifacts["rf"])
+    except Exception:
+        _domain_artifacts = None
 
-# Class 2: High Risk
-LR_COEF_2 = [1.68, 1.42, -1.28, 0.98, 1.05, 0.89, 1.54, 1.12, 1.21, -1.42]
-LR_INTERCEPT_2 = -1.15
-
-FEATURE_IMPORTANCES = {
-    'reversal_error_rate': 0.264,
-    'handwriting_jitter': 0.188,
-    'wpm_deficit_ratio': 0.165,
-    'decoding_accuracy_pct': 0.124,
-    'handwriting_velocity_cv': 0.082,
-    'pause_count': 0.065,
-    'silence_ratio': 0.048,
-    'handwriting_consistency': 0.032,
-    'avg_hesitation_ms': 0.018,
-    'handwriting_pen_lifts': 0.014
-}
 
 class FeatureVectorInput(BaseModel):
     reversal_error_rate: float = Field(0.0, ge=0.0, le=1.0, description="Mirror letter reversal rate (0.0 - 1.0)")
@@ -81,6 +68,9 @@ class FeatureVectorInput(BaseModel):
     handwriting_pen_lifts: int = Field(1, ge=0, description="Count of pen lifts during letter tracing")
     handwriting_velocity_cv: float = Field(0.40, ge=0.0, description="Coefficient of variation of stroke speed")
     handwriting_consistency: float = Field(85.0, ge=0.0, le=100.0, description="Stroke consistency index (0 - 100)")
+    age: Optional[float] = Field(8.0, ge=4.0, le=18.0, description="Child age in years")
+    is_tablet: Optional[float] = Field(0.0, ge=0.0, le=1.0, description="1.0 if touch/tablet input, 0.0 if desktop")
+
 
 class PredictionResponse(BaseModel):
     status: str
@@ -91,128 +81,154 @@ class PredictionResponse(BaseModel):
     probabilities: Dict[str, float]
     featureContributions: Dict[str, float]
     topFrictionDrivers: List[str]
+    explainabilityMethod: str
     disclaimer: str
+
+
+def map_session_to_domain_vector(f: FeatureVectorInput) -> np.ndarray:
+    """Projects browser-captured multimodal telemetry onto the 12 real-data Dytective domain constructs."""
+    vis_acc = max(0.0, min(1.0, 1.0 - f.reversal_error_rate))
+    vis_mr = max(0.0, min(1.0, f.reversal_error_rate))
+    phon_acc = max(0.0, min(1.0, f.decoding_accuracy_pct / 100.0))
+    phon_mr = max(0.0, min(1.0, 1.0 - phon_acc))
+    seq_acc = max(0.0, min(1.0, 1.0 - max(0.0, f.wpm_deficit_ratio * 0.65) - (f.silence_ratio * 0.35)))
+    seq_mr = max(0.0, min(1.0, 1.0 - seq_acc))
+    global_acc = (vis_acc + phon_acc + seq_acc) / 3.0
+    hit_eff = max(0.05, min(1.0, global_acc * (1.0 - min(0.5, f.pause_count * 0.03))))
+
+    return np.array([[
+        float(f.age or 8.0),
+        1.0,  # native_lang default
+        0.0,  # other_lang default
+        float(f.is_tablet or 0.0),
+        vis_acc,
+        vis_mr,
+        phon_acc,
+        phon_mr,
+        seq_acc,
+        seq_mr,
+        global_acc,
+        hit_eff,
+    ]], dtype=np.float64)
+
 
 @app.get("/")
 def root():
     return {
         "service": "LexiScreen Level 2 ML Inference Microservice",
         "status": "operational",
-        "version": "2.1.0",
-        "deployment": "Hugging Face Spaces / Render",
-        "disclaimer": "Preliminary screening indicator only, not a medical diagnosis."
+        "version": "3.0.0-real-data",
+        "dataset": "Dytective (n=5,039) + DGames (n=137)",
+        "shapEnabled": bool(_rf_explainer is not None),
+        "disclaimer": "Preliminary screening indicator only, not a medical diagnosis.",
     }
+
 
 @app.get("/health")
 def health():
-    return {"status": "healthy", "service": "lexiscreen-ml", "version": "2.1.0"}
+    return {"status": "healthy", "service": "lexiscreen-ml", "version": "3.0.0-real-data"}
+
 
 @app.get("/model-info")
 def model_info():
+    dyt = _bundle.get("dytective", {})
+    hist_metrics = dyt.get("model_benchmarks", {}).get("HistGradientBoosting", {})
     return {
-        "modelVersion": "2.1.0",
-        "architecture": "Calibrated Multinomial Logistic Regression & Random Forest Ensemble",
-        "features": FEATURE_NAMES,
-        "classes": ["Low", "Moderate", "High"],
-        "featureImportances": FEATURE_IMPORTANCES,
-        "trainingCohortSize": 1500,
-        "evaluationMetrics": {
-            "accuracy": 0.942,
-            "f1_macro": 0.938,
-            "roc_auc_ovr": 0.984
-        },
-        "disclaimer": "Preliminary screening indicator only, not a medical diagnosis."
+        "modelVersion": _bundle.get("version", "3.0.0-real-data"),
+        "architecture": dyt.get("primary_model", "HistGradientBoosting + RandomForest + TreeSHAP"),
+        "trainingCohortSize": dyt.get("total_samples", 5039),
+        "evaluationMetrics": hist_metrics.get("holdout_default_0_50", {}),
+        "ablationStudy": dyt.get("ablation_study", {}),
+        "domainShapSharePct": dyt.get("domain_shap_share_pct", {}),
+        "disclaimer": "Preliminary screening indicator only, not a medical diagnosis.",
     }
+
 
 @app.post("/predict", response_model=PredictionResponse)
 def predict_risk(features: FeatureVectorInput):
-    # 1. Vectorize raw features
-    raw_vec = [
-        features.reversal_error_rate,
-        features.wpm_deficit_ratio,
-        features.decoding_accuracy_pct,
-        float(features.pause_count),
-        features.silence_ratio,
-        features.avg_hesitation_ms,
-        features.handwriting_jitter,
-        float(features.handwriting_pen_lifts),
-        features.handwriting_velocity_cv,
-        features.handwriting_consistency
-    ]
+    x_dom = map_session_to_domain_vector(features)
+    contributions: Dict[str, float] = {}
+    explain_method = "TreeSHAP"
 
-    # 2. Standardize features
-    scaled_vec = []
-    for i in range(len(raw_vec)):
-        scaled = (raw_vec[i] - SCALER_MEAN[i]) / (SCALER_SCALE[i] or 1.0)
-        scaled_vec.append(scaled)
+    if _domain_artifacts is not None:
+        imputer = _domain_artifacts["imputer"]
+        scaler = _domain_artifacts["scaler"]
+        lr = _domain_artifacts["lr"]
+        rf = _domain_artifacts["rf"]
+        feat_names = _domain_artifacts["features"]
 
-    # 3. Compute Logits
-    logit_0 = LR_INTERCEPT_0 + sum(scaled_vec[j] * LR_COEF_0[j] for j in range(len(scaled_vec)))
-    logit_1 = LR_INTERCEPT_1 + sum(scaled_vec[j] * LR_COEF_1[j] for j in range(len(scaled_vec)))
-    logit_2 = LR_INTERCEPT_2 + sum(scaled_vec[j] * LR_COEF_2[j] for j in range(len(scaled_vec)))
+        x_imp = imputer.transform(x_dom)
+        p_rf = float(rf.predict_proba(x_imp)[0][1])
+        p_lr = float(lr.predict_proba(scaler.transform(x_imp))[0][1])
+        p_risk = 0.6 * p_rf + 0.4 * p_lr
 
-    # 4. Softmax Probability
-    max_logit = max(logit_0, logit_1, logit_2)
-    exp_0 = math.exp(logit_0 - max_logit)
-    exp_1 = math.exp(logit_1 - max_logit)
-    exp_2 = math.exp(logit_2 - max_logit)
-    exp_sum = exp_0 + exp_1 + exp_2
+        if _rf_explainer is not None:
+            sv = _rf_explainer.shap_values(x_imp)
+            arr = np.array(sv)
+            pos_sv = arr[0, :, 1] if arr.ndim == 3 else (np.array(sv[1])[0] if isinstance(sv, list) else arr[0])
+            for name, val in zip(feat_names, pos_sv):
+                contributions[name] = round(float(val), 4)
+        else:
+            explain_method = "LinearLogOddsAttribution"
+            x_std = scaler.transform(x_imp)[0]
+            for i, name in enumerate(feat_names):
+                contributions[name] = round(float(x_std[i] * lr.coef_[0][i]), 4)
+    else:
+        explain_method = "StandardizedHeuristicFallback"
+        p_risk = min(0.95, max(0.05, features.reversal_error_rate * 0.4 + (1.0 - features.decoding_accuracy_pct / 100.0) * 0.4 + max(0.0, features.wpm_deficit_ratio) * 0.2))
 
-    p_low = exp_0 / exp_sum
-    p_mod = exp_1 / exp_sum
-    p_high = exp_2 / exp_sum
+    # Incorporate graphomotor kinematic risk modifier (when handwriting canvas is completed)
+    hw_penalty = 0.0
+    if features.handwriting_jitter > 0.70 or features.handwriting_consistency < 70:
+        hw_penalty = min(0.20, max(0.0, (features.handwriting_jitter - 0.5) * 0.15 + (75 - features.handwriting_consistency) * 0.002))
+        contributions["graphomotor_kinematics"] = round(hw_penalty, 4)
 
-    # 5. Continuous Risk Index (0 - 100)
-    # Expected value: low ~ 15, mod ~ 50, high ~ 85
-    ml_risk_score = round(float((p_low * 12.0) + (p_mod * 50.0) + (p_high * 88.0)), 1)
-    ml_risk_score = max(0.0, min(100.0, ml_risk_score))
+    p_risk = min(0.99, max(0.01, p_risk + hw_penalty))
+    ml_risk_score = round(p_risk * 100.0, 1)
 
-    # Determine class
-    if p_high >= 0.45 or ml_risk_score >= 65.0:
+    p_high = max(0.0, min(1.0, (p_risk - 0.45) / 0.55)) if p_risk >= 0.45 else p_risk * 0.25
+    p_low = max(0.0, min(1.0, (0.55 - p_risk) / 0.55)) if p_risk <= 0.55 else (1.0 - p_risk) * 0.25
+    p_mod = max(0.05, 1.0 - (p_high + p_low))
+    norm = p_low + p_mod + p_high
+    p_low, p_mod, p_high = p_low / norm, p_mod / norm, p_high / norm
+
+    if ml_risk_score >= 65.0:
         predicted_category = "High"
         confidence = p_high
-    elif p_mod >= 0.40 or ml_risk_score >= 35.0:
+    elif ml_risk_score >= 35.0:
         predicted_category = "Moderate"
         confidence = p_mod
     else:
         predicted_category = "Low"
         confidence = p_low
 
-    # 6. Feature Contribution / Explainability Drivers
-    contributions = {}
-    for i, name in enumerate(FEATURE_NAMES):
-        # Contribution towards high-risk logit
-        contrib = scaled_vec[i] * LR_COEF_2[i] * FEATURE_IMPORTANCES[name]
-        contributions[name] = round(float(contrib), 4)
-
-    # Top drivers
     top_drivers = []
     if features.reversal_error_rate > 0.15:
-        top_drivers.append(f"Elevated letter reversal error rate ({int(features.reversal_error_rate*100)}%)")
+        top_drivers.append(f"Visual-spatial mirror-letter reversal rate ({int(features.reversal_error_rate * 100)}%)")
     if features.wpm_deficit_ratio > 0.20:
-        top_drivers.append(f"Oral reading speed deficit ({int(features.wpm_deficit_ratio*100)}% below grade baseline)")
+        top_drivers.append(f"Oral reading fluency deficit ({int(features.wpm_deficit_ratio * 100)}% below grade target)")
     if features.handwriting_jitter > 0.70:
-        top_drivers.append(f"Handwriting stroke jitter / fine-motor tremor ({features.handwriting_jitter})")
+        top_drivers.append(f"Graphomotor stroke angular jitter ({features.handwriting_jitter:.2f})")
     if features.decoding_accuracy_pct < 85.0:
-        top_drivers.append(f"Oral decoding accuracy deficit ({features.decoding_accuracy_pct}%)")
+        top_drivers.append(f"Phonological word decoding friction ({features.decoding_accuracy_pct:.1f}% accuracy)")
     if features.pause_count > 3:
-        top_drivers.append(f"Frequent acoustic decoding hesitations ({features.pause_count} events)")
-
+        top_drivers.append(f"Acoustic hesitation pause frequency ({features.pause_count} pauses >1.8s)")
     if not top_drivers:
-        top_drivers.append("All literacy and motor biometrics are within typical developmental limits.")
+        top_drivers.append("All multimodal cognitive, speech, and motor indicators are within expected limits.")
 
     return PredictionResponse(
         status="success",
-        modelVersion="2.1.0",
+        modelVersion=_bundle.get("version", "3.0.0-real-data"),
         predictedCategory=predicted_category,
         mlRiskScore=ml_risk_score,
-        confidencePct=round(float(confidence * 100), 1),
+        confidencePct=round(confidence * 100.0, 1),
         probabilities={
             "low": round(p_low, 3),
             "moderate": round(p_mod, 3),
-            "high": round(p_high, 3)
+            "high": round(p_high, 3),
         },
         featureContributions=contributions,
         topFrictionDrivers=top_drivers,
-        disclaimer="Preliminary screening indicator only, not a medical diagnosis. Consult an educational psychologist for formal assessment."
+        explainabilityMethod=explain_method,
+        disclaimer="Preliminary screening indicator only, not a medical diagnosis. Consult an educational psychologist for formal assessment.",
     )

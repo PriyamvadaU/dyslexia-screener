@@ -84,7 +84,9 @@ export async function submitScreeningTelemetry(gameStats, customBaseUrl = null) 
 
     return {
       risk_score: data.risk_score,
-      is_at_risk: data.is_at_risk
+      is_at_risk: data.is_at_risk,
+      shap_contributions: data.shap_contributions || null,
+      top_drivers: data.top_drivers || []
     };
 
   } catch (error) {
@@ -124,14 +126,7 @@ export async function onMiniGameSessionComplete(gameStats) {
     const prediction = await submitScreeningTelemetry(gameStats);
     const { risk_score, is_at_risk } = prediction;
 
-    // 3. Browser alert preserving existing DOM/CSS
-    if (is_at_risk) {
-      alert("Elevated Risk Detected (Score: " + risk_score + "). We recommend a formal evaluation.");
-    } else {
-      alert("No significant risk markers detected (Score: " + risk_score + ").");
-    }
-
-    // 4. Parse and Display the Risk Score Probability
+    // 3. Parse and Display the Risk Score Probability (non-intrusive DOM update)
     const percentage = (risk_score * 100).toFixed(1);
     if (riskScoreText) {
       riskScoreText.textContent = `${percentage}% Risk Probability`;

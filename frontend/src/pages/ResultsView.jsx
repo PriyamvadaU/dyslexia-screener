@@ -338,38 +338,84 @@ export function ResultsView() {
 
         </div>
 
-        {/* Explainability & Feature Importance Breakdown */}
-        <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-700 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Live Per-Child SHAP Explainability & Feature Attribution Breakdown */}
+        <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-700 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
               <BarChart2 className="w-4 h-4 text-indigo-600" />
-              <span>Model Explainability & Key Feature Importance Weights</span>
+              <span>Local Explainable AI (SHAP Feature Attribution for {child?.name})</span>
             </span>
-            <span className="text-[11px] text-zinc-400">Random Forest Gini MDI</span>
+            <span className="text-[11px] px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold">
+              {ml?.explainabilityMethod || 'Real-Data Shapley Attribution (n=5,039)'}
+            </span>
           </div>
 
-          <div className="space-y-2 pt-1">
-            {[
-              { label: 'Letter Reversal Errors (b/d, p/q)', weight: 26, color: 'bg-rose-500' },
-              { label: 'Handwriting Stroke Jitter & Tremor', weight: 19, color: 'bg-purple-500' },
-              { label: 'Oral Reading Speed Deficit (WPM)', weight: 17, color: 'bg-amber-500' },
-              { label: 'Word Decoding Accuracy Deficit', weight: 12, color: 'bg-indigo-500' },
-              { label: 'Acoustic Pause & Hesitation Frequency', weight: 11, color: 'bg-emerald-500' }
-            ].map((f, i) => (
-              <div key={i} className="space-y-1">
-                <div className="flex justify-between text-xs font-medium">
-                  <span className="text-zinc-600 dark:text-zinc-400">{f.label}</span>
-                  <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">{f.weight}%</span>
-                </div>
-                <div className="h-2 w-full bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
-                  <div className={`h-full ${f.color} rounded-full`} style={{ width: `${f.weight * 3.5}%` }} />
-                </div>
+          {(() => {
+            const contribs = ml?.featureContributions || {};
+            const domainItems = [
+              { key: 'reversal_error_rate', label: 'Visual Mirror-Letter Reversals (b/d, p/q)' },
+              { key: 'decoding_accuracy_pct', label: 'Phonological Word Decoding Accuracy' },
+              { key: 'wpm_deficit_ratio', label: 'Oral Reading Fluency Cadence (WPM)' },
+              { key: 'pause_and_hesitation', label: 'Acoustic Pauses & Hesitation Latency' },
+              { key: 'handwriting_kinematics', label: 'Canvas Graphomotor Kinematics' }
+            ];
+            const maxAbs = Math.max(
+              0.25,
+              ...domainItems.map(d => Math.abs(Number(contribs[d.key] ?? 0)))
+            );
+
+            return (
+              <div className="space-y-2.5 pt-1">
+                {domainItems.map((item) => {
+                  const val = Number(contribs[item.key] ?? 0);
+                  const isRiskDriver = val > 0;
+                  const barWidth = Math.min(100, Math.round((Math.abs(val) / maxAbs) * 100));
+                  return (
+                    <div key={item.key} className="space-y-1">
+                      <div className="flex justify-between text-xs font-medium">
+                        <span className="text-zinc-700 dark:text-zinc-300">{item.label}</span>
+                        <span className={`font-mono font-bold ${isRiskDriver ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                          {val >= 0 ? `+${val.toFixed(3)}` : val.toFixed(3)} ({isRiskDriver ? 'Risk Driver' : 'Protective'})
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${isRiskDriver ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                          style={{ width: `${Math.max(4, barWidth)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            );
+          })()}
+
+          {ml?.dgamesPrediction && (
+            <div className="p-3.5 rounded-xl bg-white dark:bg-zinc-800 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-emerald-800 dark:text-emerald-300">
+                  Language-Independent Sensorimotor Mini-Game (DGames + TreeSHAP)
+                </span>
+                <span className="font-mono text-zinc-700 dark:text-zinc-200">
+                  Probability: {(Number(ml.dgamesPrediction.risk_score || 0) * 100).toFixed(1)}%
+                </span>
+              </div>
+              {ml.dgamesPrediction.telemetry && (
+                <div className="text-[11px] text-zinc-500 font-mono">
+                  Rhythm Hits: {ml.dgamesPrediction.telemetry.mus_hits_0} (Misses: {ml.dgamesPrediction.telemetry.mus_misses_0}) • Visual Tracking Hits: {ml.dgamesPrediction.telemetry.vis_hits_1_4} (Misses: {ml.dgamesPrediction.telemetry.vis_misses_1_4})
+                </div>
+              )}
+              {Array.isArray(ml.dgamesPrediction.top_drivers) && ml.dgamesPrediction.top_drivers.length > 0 && (
+                <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                  {ml.dgamesPrediction.top_drivers.join(' • ')}
+                </div>
+              )}
+            </div>
+          )}
 
           {ml?.topFrictionDrivers && ml.topFrictionDrivers.length > 0 && (
-            <div className="pt-2 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
+            <div className="pt-1 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
               <span className="font-bold text-zinc-800 dark:text-zinc-200">Identified Screening Drivers for {child?.name}:</span>
               <ul className="list-disc pl-4 space-y-0.5">
                 {ml.topFrictionDrivers.map((d, i) => (
