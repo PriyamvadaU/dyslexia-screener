@@ -64,15 +64,12 @@ export function DyslexiaMCQCard({
 
   const options = Array.isArray(question.options) ? question.options : [];
   const isPictureOrSmallWords = options.every(o => (o.text || '').length <= 12);
-  const gridColsClass = options.length === 3
-    ? 'grid-cols-1 sm:grid-cols-3'
-    : isPictureOrSmallWords
-      ? 'grid-cols-2 sm:grid-cols-4'
-      : 'grid-cols-1 sm:grid-cols-2';
+  // Keep choices in a calm, predictable two-column layout; avoid oversized cards.
+  const gridColsClass = 'grid-cols-1 sm:grid-cols-2';
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      <div className="bg-white dark:bg-zinc-800 rounded-3xl border-2 border-zinc-200 dark:border-zinc-700 shadow-xl p-6 sm:p-8 space-y-6">
+    <div className="w-full max-w-xl mx-auto space-y-4">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-md p-4 sm:p-5 space-y-4">
         
         {/* Top Header */}
         <div className="flex items-center justify-between gap-3">
@@ -104,13 +101,13 @@ export function DyslexiaMCQCard({
             </div>
           )}
 
-          <h3 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight leading-snug">
+          <h3 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight leading-relaxed">
             {question.question}
           </h3>
         </div>
 
         {/* Option Choices */}
-        <div className={`grid ${gridColsClass} gap-3 pt-2`}>
+        <div className={`grid ${gridColsClass} gap-2 pt-1`}>
           {options.map(opt => {
             const isSelected = selectedOptionId === opt.id;
             const emoji = getOptionEmoji(opt.text);
@@ -129,14 +126,14 @@ export function DyslexiaMCQCard({
               <button
                 key={opt.id}
                 onClick={() => handleSelectOption(opt)}
-                className={`p-5 rounded-2xl border-2 font-bold text-lg transition-all transform hover:scale-102 active:scale-98 flex flex-col items-center justify-center gap-2 ${btnStyle}`}
+                className={`min-h-[64px] px-3 py-3 rounded-xl border font-semibold text-base sm:text-lg transition-colors flex flex-row items-center justify-start gap-3 text-left ${btnStyle}`}
               >
-                {emoji && <span className="text-3xl">{emoji}</span>}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono">
+                {emoji && <span className="text-xl sm:text-2xl shrink-0" aria-hidden="true">{emoji}</span>}
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono shrink-0">
                     {opt.key || ''}
                   </span>
-                  <span>{opt.text || opt.label}</span>
+                  <span className="break-words">{opt.text || opt.label}</span>
                 </div>
               </button>
             );
