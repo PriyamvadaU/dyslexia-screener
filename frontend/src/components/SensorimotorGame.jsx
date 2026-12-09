@@ -14,10 +14,10 @@ import { Music, Target, Play, CheckCircle2, SkipForward, Sparkles } from 'lucide
 export function SensorimotorGame({ onComplete, onSkip }) {
   const [stage, setStage] = useState('intro'); // 'intro' | 'auditory' | 'visual' | 'done'
 
-  // Stage A: Auditory Rhythm Synchronization (8 beats)
+  // Stage A: Auditory Rhythm Synchronization (8 beats, slower child-friendly pace)
   const TOTAL_BEATS = 8;
-  const BEAT_INTERVAL_MS = 750;
-  const SYNC_TOLERANCE_MS = 260;
+  const BEAT_INTERVAL_MS = 1400; // slower cue cadence for young learners
+  const SYNC_TOLERANCE_MS = 450; // wider response window
 
   const [beatIndex, setBeatIndex] = useState(0);
   const [beatFlash, setBeatFlash] = useState(false);
@@ -30,7 +30,7 @@ export function SensorimotorGame({ onComplete, onSkip }) {
   const timingErrorsRef = useRef([]);
   const audioCtxRef = useRef(null);
 
-  // Stage B: Visual-Spatial Quadrant Tracking (8 targets across 4 quadrants)
+  // Stage B: Visual-Spatial Quadrant Tracking (8 targets with longer response time)
   const TOTAL_TARGETS = 8;
   const [targetIdx, setTargetIdx] = useState(0);
   const [activeQuad, setActiveQuad] = useState(0); // 0..3
@@ -193,8 +193,8 @@ export function SensorimotorGame({ onComplete, onSkip }) {
       setActiveQuad(Math.floor(Math.random() * 4));
     };
 
-    const startTimer = setTimeout(spawnTarget, 300);
-    const interval = setInterval(spawnTarget, 1100);
+    const startTimer = setTimeout(spawnTarget, 700);
+    const interval = setInterval(spawnTarget, 2200); // leave enough time to locate and tap the star
 
     return () => {
       clearTimeout(startTimer);
@@ -221,14 +221,14 @@ export function SensorimotorGame({ onComplete, onSkip }) {
       <div className="p-8 rounded-3xl bg-white dark:bg-zinc-800 border-2 border-indigo-200 dark:border-zinc-700 shadow-xl text-center space-y-6">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Language-Independent Sensorimotor Mini-Games (16s)</span>
+          <span>Language-Independent Sensorimotor Mini-Games</span>
         </div>
 
         <h2 className="text-2xl font-black text-zinc-900 dark:text-zinc-100">
           Quick Rhythm & Visual Tracking Challenge
         </h2>
         <p className="text-xs text-zinc-500 max-w-lg mx-auto leading-relaxed">
-          Two short 8-second games measure auditory rhythm timing and visual-spatial target pursuit independently of reading vocabulary (aligned with the DGames research protocol).
+          Two gentle-paced activities measure auditory rhythm timing and visual-spatial target pursuit independently of reading vocabulary. There is no need to rush.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto text-left">
@@ -258,7 +258,7 @@ export function SensorimotorGame({ onComplete, onSkip }) {
             className="px-7 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg flex items-center gap-2 transform active:scale-95"
           >
             <Play className="w-4 h-4 fill-current" />
-            <span>Start 16-Second Mini-Game</span>
+            <span>Start the Games</span>
           </button>
           {onSkip && (
             <button
