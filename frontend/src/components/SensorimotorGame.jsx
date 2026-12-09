@@ -28,9 +28,6 @@ export function SensorimotorGame({ onComplete, onSkip }) {
   const lastBeatTimeRef = useRef(0);
   const beatTappedRef = useRef(false);
   const timingErrorsRef = useRef([]);
-  const signedTimingErrorsRef = useRef([]);
-  const earlyTapsRef = useRef(0);
-  const lateTapsRef = useRef(0);
   const audioCtxRef = useRef(null);
 
   // Stage B: Visual-Spatial Quadrant Tracking (8 targets across 4 quadrants)
@@ -94,9 +91,6 @@ export function SensorimotorGame({ onComplete, onSkip }) {
     lastBeatTimeRef.current = 0;
     beatTappedRef.current = false;
     timingErrorsRef.current = [];
-    signedTimingErrorsRef.current = [];
-    earlyTapsRef.current = 0;
-    lateTapsRef.current = 0;
 
     const showNextBeat = () => {
       if (beat > 0 && !beatTappedRef.current) {
@@ -128,10 +122,8 @@ export function SensorimotorGame({ onComplete, onSkip }) {
 
   const handleRhythmTap = () => {
     if (stage !== 'auditory' || lastBeatTimeRef.current === 0 || beatTappedRef.current) return;
-    const signedDelta = performance.now() - lastBeatTimeRef.current;
-    const absoluteDelta = Math.abs(signedDelta);
+    const absoluteDelta = performance.now() - lastBeatTimeRef.current;
     beatTappedRef.current = true;
-    signedTimingErrorsRef.current.push(Math.round(signedDelta));
     timingErrorsRef.current.push(Math.round(absoluteDelta));
 
     if (absoluteDelta <= SYNC_TOLERANCE_MS) {
@@ -141,8 +133,6 @@ export function SensorimotorGame({ onComplete, onSkip }) {
       musMissesRef.current += 1;
       setMusMisses(musMissesRef.current);
     }
-    if (signedDelta < 0) earlyTapsRef.current += 1;
-    if (signedDelta > 0) lateTapsRef.current += 1;
   };
 
   // Keyboard spacebar support for Rhythm Tap
@@ -181,9 +171,6 @@ export function SensorimotorGame({ onComplete, onSkip }) {
         const meanTiming = timingErrorsRef.current.length
           ? Math.round(timingErrorsRef.current.reduce((a, b) => a + b, 0) / timingErrorsRef.current.length)
           : 0;
-        const meanSignedTiming = signedTimingErrorsRef.current.length
-          ? Math.round(signedTimingErrorsRef.current.reduce((a, b) => a + b, 0) / signedTimingErrorsRef.current.length)
-          : 0;
         const meanReact = reactionTimesRef.current.length
           ? Math.round(reactionTimesRef.current.reduce((a, b) => a + b, 0) / reactionTimesRef.current.length)
           : 0;
@@ -194,9 +181,6 @@ export function SensorimotorGame({ onComplete, onSkip }) {
           vis_hits_1_4: visHitsRef.current,
           vis_misses_1_4: visMissesRef.current,
           meanTimingErrorMs: meanTiming,
-          meanSignedTimingErrorMs: meanSignedTiming,
-          earlyTaps: earlyTapsRef.current,
-          lateTaps: lateTapsRef.current,
           meanReactionMs: meanReact
         });
         return;
