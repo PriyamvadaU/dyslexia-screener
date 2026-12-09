@@ -23,9 +23,14 @@ export function SensorimotorGame({ onComplete, onSkip }) {
   const [beatFlash, setBeatFlash] = useState(false);
   const [musHits, setMusHits] = useState(0);
   const [musMisses, setMusMisses] = useState(0);
+  const musHitsRef = useRef(0);
+  const musMissesRef = useRef(0);
   const lastBeatTimeRef = useRef(0);
   const beatTappedRef = useRef(false);
   const timingErrorsRef = useRef([]);
+  const signedTimingErrorsRef = useRef([]);
+  const earlyTapsRef = useRef(0);
+  const lateTapsRef = useRef(0);
   const audioCtxRef = useRef(null);
 
   // Stage B: Visual-Spatial Quadrant Tracking (8 targets across 4 quadrants)
@@ -34,6 +39,8 @@ export function SensorimotorGame({ onComplete, onSkip }) {
   const [activeQuad, setActiveQuad] = useState(0); // 0..3
   const [visHits, setVisHits] = useState(0);
   const [visMisses, setVisMisses] = useState(0);
+  const visHitsRef = useRef(0);
+  const visMissesRef = useRef(0);
   const targetStartRef = useRef(0);
   const targetHitRef = useRef(false);
   const reactionTimesRef = useRef([]);
@@ -70,57 +77,72 @@ export function SensorimotorGame({ onComplete, onSkip }) {
     };
   }, []);
 
-  // Stage A Loop: Auditory Rhythm Beats
+  // Stage A: one chained timer per beat. This avoids the old initial-timeout +
+  // interval race and always finalizes the eighth beat before changing stages.
   useEffect(() => {
-    if (stage !== 'auditory') return;
+    if (stage !== 'auditory') return undefined;
 
-    let current = 0;
-    let missesAcc = 0;
+    let beat = 0;
+    let cueTimer;
+    let finalizeTimer;
+    let flashTimer;
     setBeatIndex(0);
     setMusHits(0);
     setMusMisses(0);
+    musHitsRef.current = 0;
+    musMissesRef.current = 0;
+    lastBeatTimeRef.current = 0;
+    beatTappedRef.current = false;
     timingErrorsRef.current = [];
+    signedTimingErrorsRef.current = [];
+    earlyTapsRef.current = 0;
+    lateTapsRef.current = 0;
 
-    const runBeat = () => {
-      if (current > 0 && !beatTappedRef.current) {
-        missesAcc += 1;
-        setMusMisses(missesAcc);
+    const showNextBeat = () => {
+      if (beat > 0 && !beatTappedRef.current) {
+        musMissesRef.current += 1;
+        setMusMisses(musMissesRef.current);
       }
-      if (current >= TOTAL_BEATS) {
+      if (beat >= TOTAL_BEATS) {
+        lastBeatTimeRef.current = 0;
         setStage('visual');
         return;
       }
-      current += 1;
-      setBeatIndex(current);
+      beat += 1;
+      setBeatIndex(beat);
       beatTappedRef.current = false;
       lastBeatTimeRef.current = performance.now();
       setBeatFlash(true);
       playBeep();
-      setTimeout(() => setBeatFlash(false), 180);
+      flashTimer = setTimeout(() => setBeatFlash(false), 180);
+      finalizeTimer = setTimeout(showNextBeat, BEAT_INTERVAL_MS);
     };
 
-    const initialTimer = setTimeout(runBeat, 400);
-    const interval = setInterval(runBeat, BEAT_INTERVAL_MS);
-
+    cueTimer = setTimeout(showNextBeat, 400);
     return () => {
-      clearTimeout(initialTimer);
-      clearInterval(interval);
+      clearTimeout(cueTimer);
+      clearTimeout(finalizeTimer);
+      clearTimeout(flashTimer);
     };
   }, [stage]);
 
   const handleRhythmTap = () => {
-    if (stage !== 'auditory' || lastBeatTimeRef.current === 0) return;
-    if (beatTappedRef.current) return; // Already scored this beat
-
-    const delta = Math.abs(performance.now() - lastBeatTimeRef.current);
+    if (stage !== 'auditory' || lastBeatTimeRef.current === 0 || beatTappedRef.current) return;
+    const signedDelta = performance.now() - lastBeatTimeRef.current;
+    const absoluteDelta = Math.abs(signedDelta);
     beatTappedRef.current = true;
-    timingErrorsRef.current.push(Math.round(delta));
+    signedTimingErrorsRef.current.push(Math.round(signedDelta));
+    timingErrorsRef.current.push(Math.round(absoluteDelta));
 
-    if (delta <= SYNC_TOLERANCE_MS) {
-      setMusHits(prev => prev + 1);
+    if (absoluteDelta <= SYNC_TOLERANCE_MS) {
+      musHitsRef.current += 1;
+      setMusHits(musHitsRef.current);
     } else {
-      setMusMisses(prev => prev + 1);
+      musMissesRef.current += 1;
+      setMusMisses(musMissesRef.current);
     }
+    if (signedDelta < 0) earlyTapsRef.current += 1;
+    if (signedDelta > 0) lateTapsRef.current += 1;
   };
 
   // Keyboard spacebar support for Rhythm Tap
@@ -141,33 +163,40 @@ export function SensorimotorGame({ onComplete, onSkip }) {
     if (stage !== 'visual') return;
 
     let idx = 0;
-    let localHits = 0;
-    let localMisses = 0;
     setTargetIdx(0);
     setVisHits(0);
     setVisMisses(0);
+    visHitsRef.current = 0;
+    visMissesRef.current = 0;
+    targetHitRef.current = false;
     reactionTimesRef.current = [];
 
     const spawnTarget = () => {
       if (idx > 0 && !targetHitRef.current) {
-        localMisses += 1;
-        setVisMisses(localMisses);
+        visMissesRef.current += 1;
+        setVisMisses(visMissesRef.current);
       }
       if (idx >= TOTAL_TARGETS) {
         setStage('done');
         const meanTiming = timingErrorsRef.current.length
           ? Math.round(timingErrorsRef.current.reduce((a, b) => a + b, 0) / timingErrorsRef.current.length)
           : 0;
+        const meanSignedTiming = signedTimingErrorsRef.current.length
+          ? Math.round(signedTimingErrorsRef.current.reduce((a, b) => a + b, 0) / signedTimingErrorsRef.current.length)
+          : 0;
         const meanReact = reactionTimesRef.current.length
           ? Math.round(reactionTimesRef.current.reduce((a, b) => a + b, 0) / reactionTimesRef.current.length)
           : 0;
 
         onComplete({
-          mus_hits_0: musHits,
-          mus_misses_0: musMisses,
-          vis_hits_1_4: localHits,
-          vis_misses_1_4: localMisses,
+          mus_hits_0: musHitsRef.current,
+          mus_misses_0: musMissesRef.current,
+          vis_hits_1_4: visHitsRef.current,
+          vis_misses_1_4: visMissesRef.current,
           meanTimingErrorMs: meanTiming,
+          meanSignedTimingErrorMs: meanSignedTiming,
+          earlyTaps: earlyTapsRef.current,
+          lateTaps: lateTapsRef.current,
           meanReactionMs: meanReact
         });
         return;
@@ -195,9 +224,11 @@ export function SensorimotorGame({ onComplete, onSkip }) {
       targetHitRef.current = true;
       const rt = Math.round(performance.now() - targetStartRef.current);
       reactionTimesRef.current.push(rt);
-      setVisHits(prev => prev + 1);
+      visHitsRef.current += 1;
+      setVisHits(visHitsRef.current);
     } else {
-      setVisMisses(prev => prev + 1);
+      visMissesRef.current += 1;
+      setVisMisses(visMissesRef.current);
     }
   };
 
